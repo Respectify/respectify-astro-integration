@@ -1,22 +1,17 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FLOORED_MODERATION_CATEGORIES, TOLERANCE_LEVELS } from '@respectify/client';
-import { loadRespectifyConfig, resolveTolerances } from '../src/lib/config';
+import { loadRespectifyConfig, resolveClientConfig, resolveTolerances } from '../src/lib/config';
+import { parseRespectifyConfig } from '../src/lib/config-schema';
+import type { RespectifyConfig } from '../src/lib/config-schema';
 import { setTestIntegrationOptions } from './stubs/respectify-options';
-import { baseConfig, createConfigFileDirectory } from './helpers/config-file';
+import { setTestRespectifyConfig } from './stubs/respectify-config';
+import { baseConfig } from './helpers/config-file';
 
 const TUNABLE_CATEGORIES = ['insult', 'profanity', 'dismissive_tone', 'logical_fallacy', 'low_effort'] as const;
 
-const configFiles = createConfigFileDirectory();
-
-afterAll(() => {
-  configFiles.cleanup();
-});
-
-/** Point the integration at a config file holding these tolerances, then load it. */
-function loadWithTolerances(tolerances: Record<string, string>): ReturnType<typeof loadRespectifyConfig> {
-  const configPath = configFiles.write({ ...baseConfig(), tolerances });
-  setTestIntegrationOptions({ configPath });
-  return loadRespectifyConfig();
+/** Validate a config holding these tolerances, as the integration does at setup. */
+function loadWithTolerances(tolerances: Record<string, string>): RespectifyConfig {
+  return parseRespectifyConfig({ ...baseConfig(), tolerances });
 }
 
 describe('tolerances schema', () => {
@@ -101,10 +96,46 @@ describe('tolerances schema', () => {
   });
 
   it('leaves tolerances undefined when the config omits them', () => {
-    const configPath = configFiles.write(baseConfig());
-    setTestIntegrationOptions({ configPath });
+    expect(parseRespectifyConfig(baseConfig()).tolerances).toBeUndefined();
+  });
+});
 
-    expect(loadRespectifyConfig().tolerances).toBeUndefined();
+describe('credentials in respectify.config.json', () => {
+  it.each(['email', 'apiKey'])('rejects client.%s, since the file is written into the server bundle', (key) => {
+    const config = { ...baseConfig(), client: { [key]: 'secret@example.com' } };
+
+    expect(() => parseRespectifyConfig(config)).toThrow(
+      `"client.${key}" is not accepted in respectify.config.json, because the file is written into the server bundle. ` +
+        'Set RESPECTIFY_EMAIL and RESPECTIFY_API_KEY instead.',
+    );
+  });
+
+  it('accepts the other client options', () => {
+    const client = { baseUrl: 'https://api.example.com', timeout: 1000, version: '0.2', website: 'example.com' };
+
+    expect(parseRespectifyConfig({ ...baseConfig(), client }).client).toEqual(client);
+  });
+});
+
+describe('loadRespectifyConfig', () => {
+  it('returns the config the integration wrote into the server bundle', () => {
+    const config = { ...baseConfig(), enabled: false };
+    setTestRespectifyConfig(config);
+
+    expect(loadRespectifyConfig()).toBe(config);
+  });
+});
+
+describe('resolveClientConfig', () => {
+  beforeEach(() => {
+    setTestIntegrationOptions({});
+  });
+
+  it('merges the config file under the integration options, with apiEndpoint as the base URL', () => {
+    setTestIntegrationOptions({ client: { timeout: 5 } });
+    const config = { ...baseConfig(), apiEndpoint: 'https://old.example.com', client: { timeout: 1, website: 'example.com' } };
+
+    expect(resolveClientConfig(config)).toEqual({ baseUrl: 'https://old.example.com', timeout: 5, website: 'example.com' });
   });
 });
 

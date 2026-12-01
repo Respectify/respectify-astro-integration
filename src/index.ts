@@ -2,11 +2,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import type { AstroIntegration } from 'astro';
 import { envField } from 'astro/config';
+import { configFileReader } from './config-file';
 import { parseIntegrationOptions, toResolvedIntegrationOptions } from './options';
 import type { RespectifyIntegrationOptions } from './types';
 
 const OPTIONS_MODULE_ID = 'virtual:@respectify/astro/options';
 const RUNTIME_MODULE_ID = 'virtual:@respectify/astro/runtime';
+const CONFIG_MODULE_ID = 'virtual:@respectify/astro/config';
 
 /** A Vite plugin serving virtual modules, in the shape `vite.plugins` accepts. */
 interface VirtualModulesPlugin {
@@ -24,6 +26,11 @@ const VIRTUAL_MODULE_TYPES = `declare module '${OPTIONS_MODULE_ID}' {
 declare module '${RUNTIME_MODULE_ID}' {
   const runtime: import('@respectify/astro').RespectifyRuntime;
   export default runtime;
+}
+
+declare module '${CONFIG_MODULE_ID}' {
+  const config: import('@respectify/astro').RespectifyConfig;
+  export default config;
 }
 `;
 
@@ -51,7 +58,8 @@ function createVirtualModulesPlugin(modules: Record<string, string>): VirtualMod
 /**
  * The Respectify comments integration. Its options are serialized into the server bundle,
  * so they must be plain data; the comment store and post functions live in the module
- * named by `runtime`. Every option has a default, so `astro add @respectify/astro` and
+ * named by `runtime`. respectify.config.json is read and validated at setup and serialized
+ * into the bundle too, so the server never reads it from disk. Every option has a default, so `astro add @respectify/astro` and
  * `respectify-astro init` are enough to set a site up.
  */
 export default function respectify(userOptions: RespectifyIntegrationOptions = {}): AstroIntegration {
@@ -62,8 +70,11 @@ export default function respectify(userOptions: RespectifyIntegrationOptions = {
   return {
     name: '@respectify/astro',
     hooks: {
-      'astro:config:setup': ({ config, injectRoute, updateConfig }) => {
+      'astro:config:setup': ({ config, injectRoute, updateConfig, addWatchFile }) => {
         const runtimeSpecifier = resolveRuntimeSpecifier(parsed.runtime, config.root);
+        const configFile = configFileReader.read(parsed.configPath, config.root);
+        // Astro restarts the dev server when the file changes, which runs this hook again
+        addWatchFile(configFile.path);
 
         updateConfig({
           env: {
@@ -77,6 +88,7 @@ export default function respectify(userOptions: RespectifyIntegrationOptions = {
               createVirtualModulesPlugin({
                 [OPTIONS_MODULE_ID]: `export default ${JSON.stringify(resolvedOptions)};`,
                 [RUNTIME_MODULE_ID]: `export { default } from ${JSON.stringify(runtimeSpecifier)};`,
+                [CONFIG_MODULE_ID]: `export default ${JSON.stringify(configFile.config)};`,
               }),
             ],
           },
@@ -116,6 +128,7 @@ export type {
   HeldForReviewEvent,
   HeldForReviewReason,
 } from './types';
+export type { RespectifyConfig } from './lib/config-schema';
 export type { ICommentStore, CommentRecord, NewComment, PublicComment } from './store/types';
 export { CommentValidationError, newCommentSchema } from './store/schemas';
 export { COMMENT_LIMITS } from './store/limits';

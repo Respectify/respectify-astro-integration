@@ -22,7 +22,8 @@ export type RespectifyMegacallConfig = Omit<MegacallOptions, 'comment' | 'articl
 /**
  * Client options the integration accepts in astro.config. Credentials are not among them:
  * options are serialized into the server bundle, so credentials come from the
- * `RESPECTIFY_EMAIL` / `RESPECTIFY_API_KEY` env vars (or respectify.config.json) instead.
+ * `RESPECTIFY_EMAIL` / `RESPECTIFY_API_KEY` env vars instead. respectify.config.json does not
+ * accept them either, since it is serialized into the bundle too.
  */
 export type RespectifyIntegrationClientConfig = Omit<RespectifyClientConfig, 'email' | 'apiKey'>;
 

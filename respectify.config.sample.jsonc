@@ -12,9 +12,11 @@
 // Values here merge with options passed to `respectify({ ... })` in
 // astro.config. Integration options win on conflicts for `client` / `megacall`.
 //
-// Credentials still come from env by default:
+// Credentials come from env only:
 //   RESPECTIFY_EMAIL
 //   RESPECTIFY_API_KEY
+// This file is read at build time and written into the server bundle, so
+// "client.email" and "client.apiKey" are not accepted here: the build fails.
 //
 // Astro-only options (not in this file) go in astro.config:
 //   respectify({
@@ -52,9 +54,7 @@
     // Optional website domain for license / usage tracking
     "website": "yoursite.com"
 
-    // Optional credential overrides (prefer env vars in production):
-    // "email": "you@example.com",
-    // "apiKey": "your-api-key"
+    // No "email" or "apiKey" here: set RESPECTIFY_EMAIL and RESPECTIFY_API_KEY.
   },
 
   // ---------------------------------------------------------------------------

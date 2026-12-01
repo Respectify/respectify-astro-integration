@@ -12,6 +12,7 @@ export default defineConfig({
       'astro:env/server': fileURLToPath(new URL('./test/stubs/astro-env-server.ts', import.meta.url)),
       'astro:actions': fileURLToPath(new URL('./test/stubs/astro-actions.ts', import.meta.url)),
       'virtual:@respectify/astro/options': fileURLToPath(new URL('./test/stubs/respectify-options.ts', import.meta.url)),
+      'virtual:@respectify/astro/config': fileURLToPath(new URL('./test/stubs/respectify-config.ts', import.meta.url)),
       'virtual:@respectify/astro/runtime': fileURLToPath(new URL('./test/stubs/respectify-runtime.ts', import.meta.url)),
     },
   },

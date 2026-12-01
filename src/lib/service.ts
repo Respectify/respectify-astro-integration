@@ -23,8 +23,10 @@ const articleIdCache = new Map<string, string>();
 
 function getRespectifyClient(config: RespectifyConfig): RespectifyClient {
   const clientConfig = resolveClientConfig(config);
-  const email = clientConfig.email ?? RESPECTIFY_EMAIL;
-  const apiKey = clientConfig.apiKey ?? RESPECTIFY_API_KEY;
+  // Credentials come from the environment only: the config file and the integration options
+  // are both written into the server bundle
+  const email = RESPECTIFY_EMAIL;
+  const apiKey = RESPECTIFY_API_KEY;
 
   if (!email || !apiKey) {
     throw new Error('Respectify credentials not configured. Set RESPECTIFY_EMAIL and RESPECTIFY_API_KEY.');

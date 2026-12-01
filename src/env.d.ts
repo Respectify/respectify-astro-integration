@@ -20,3 +20,8 @@ declare module 'virtual:@respectify/astro/runtime' {
   const runtime: import('./types').RespectifyRuntime;
   export default runtime;
 }
+
+declare module 'virtual:@respectify/astro/config' {
+  const config: import('./lib/config-schema').RespectifyConfig;
+  export default config;
+}

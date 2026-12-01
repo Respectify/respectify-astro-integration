@@ -1,8 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RespectifyConfig } from '../src/lib/config';
 import type { analyzeComment as AnalyzeComment } from '../src/lib/service';
 import type { ResolvedIntegrationOptions, RespectifyRuntime } from '../src/types';
-import { baseConfig, createConfigFileDirectory } from './helpers/config-file';
+import { baseConfig } from './helpers/config-file';
 import {
   FAKE_ARTICLE_ID,
   FREE_PLAN_ERRORS,
@@ -18,12 +18,7 @@ const REVISION_TOKEN_HEADER = 'X-Respectify-Revision-Token';
 const TOKEN = 'a'.repeat(43);
 const UPGRADE_URL = 'https://respectify.ai/dashboard/billing';
 
-const configFiles = createConfigFileDirectory();
 let api: FakeRespectifyApi;
-
-afterAll(() => {
-  configFiles.cleanup();
-});
 
 beforeEach(() => {
   api = installFakeRespectifyApi();
@@ -40,12 +35,14 @@ async function loadAnalyzeComment(
   runtime: Partial<RespectifyRuntime> = {},
 ): Promise<typeof AnalyzeComment> {
   vi.resetModules();
-  const [{ setTestIntegrationOptions }, { setTestRuntime }, { createInMemoryCommentStore }] = await Promise.all([
+  const [{ setTestIntegrationOptions }, { setTestRespectifyConfig }, { setTestRuntime }, { createInMemoryCommentStore }] = await Promise.all([
     import('./stubs/respectify-options'),
+    import('./stubs/respectify-config'),
     import('./stubs/respectify-runtime'),
     import('./helpers/in-memory-comment-store'),
   ]);
-  setTestIntegrationOptions({ configPath: configFiles.write(config), ...integrationOptions });
+  setTestIntegrationOptions(integrationOptions);
+  setTestRespectifyConfig(config);
   setTestRuntime({
     store: createInMemoryCommentStore(),
     getPostContent: async () => 'The post the comments are about.',

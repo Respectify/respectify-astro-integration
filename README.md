@@ -301,6 +301,7 @@ respectify({
   // The module whose default export is defineRespectifyRuntime({ store, ... }). This is the default.
   runtime: './src/respectify.runtime.ts',
 
+  // Read at build time, relative to the project root. See "respectify.config.json" below.
   configPath: './respectify.config.json',
   commentsApiPath: '/api/respectify/comments',
   showBranding: true,
@@ -363,11 +364,15 @@ import { verifyRespectifyCredentials } from '@respectify/astro/credentials';
 const isConnected = await verifyRespectifyCredentials();
 ```
 
-Useful for an admin health-check page — returns `true` when `RESPECTIFY_EMAIL`/`RESPECTIFY_API_KEY` (or `client.email`/`client.apiKey` in `respectify.config.json`) are valid and the subscription is active.
+Useful for an admin health-check page — returns `true` when `RESPECTIFY_EMAIL`/`RESPECTIFY_API_KEY` are valid and the subscription is active.
 
 ### `respectify.config.json`
 
 Moderation policy lives in the JSON file. You can also put `client` / `megacall` there (same shapes as above). Integration options win on conflicts.
+
+The file is read and validated when the build or the dev server starts, and written into your server bundle. The server never reads it from disk, so it works on hosts with no project filesystem, such as Cloudflare Workers. A missing or invalid file fails the build. In dev, saving the file restarts the dev server with the new settings; in production, a change takes effect on the next build.
+
+Because the file ends up in the server bundle, `client.email` and `client.apiKey` are not accepted in it: the build fails if they are there. Set `RESPECTIFY_EMAIL` and `RESPECTIFY_API_KEY` instead.
 
 For a field-by-field walkthrough with comments, see [`respectify.config.sample.jsonc`](./respectify.config.sample.jsonc).
 
@@ -433,6 +438,15 @@ Visitor submits comment
 
 Post pages can stay `prerender = true`. Only the API route and actions need server runtime.
 
+## Upgrading to 2.0
+
+2.0 reads `respectify.config.json` at build time instead of on the server, so the integration runs on Cloudflare Workers. What changes:
+
+- `client.email` and `client.apiKey` in `respectify.config.json` now fail the build, because the file is written into the server bundle. Move them to `RESPECTIFY_EMAIL` and `RESPECTIFY_API_KEY`.
+- The config is fixed at build time. Editing the file on a deployed server does nothing until you rebuild. In dev, saving it restarts the dev server.
+- A missing or invalid config file fails the build (and `astro dev` and `astro sync`), instead of the first comment.
+- A relative `configPath` is resolved against the Astro project root, not the directory the server was started in.
+
 ## Migrating from 0.x (Astro DB)
 
 1.0 removes Astro DB, which Astro deprecated in 6.4 and removed in 7.0, so it is a breaking release. What changes:
@@ -444,7 +458,7 @@ Post pages can stay `prerender = true`. Only the API route and actions need serv
 | `getPostUrl` / `getPostContent` in `respectify({...})` | In `defineRespectifyRuntime({...})`; passing them to `respectify()` now fails at startup |
 | `astro db push`, `astro build --remote` | drizzle-kit (or your own migrations); plain `astro build` |
 | `ASTRO_DB_REMOTE_URL`, `ASTRO_DB_APP_TOKEN` | Your own variables, declared with `astro:env` |
-| `client.email` / `client.apiKey` in `respectify({...})` | `RESPECTIFY_EMAIL` / `RESPECTIFY_API_KEY` (or `respectify.config.json`); in `astro.config` they now fail at startup |
+| `client.email` / `client.apiKey` in `respectify({...})` | `RESPECTIFY_EMAIL` / `RESPECTIFY_API_KEY`; in `astro.config` they now fail at startup |
 | `comments.delete` of a missing comment succeeded | Fails with `NOT_FOUND`; a reply to a missing comment, or one on another post, fails with `BAD_REQUEST` |
 | Comments API returns `id, author, content, createdAt` | Adds `parentId` |
 

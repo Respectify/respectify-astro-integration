@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { AstroIntegration } from 'astro';
+import { baseConfig } from './helpers/config-file';
 
 /**
  * Astro evaluates astro.config, and so `respectify()`, in a different module graph from the
@@ -17,6 +22,15 @@ interface VitePluginLike {
   load?: (id: string) => string | undefined | Promise<string | undefined>;
 }
 
+/** The project the setup hook runs in: it reads respectify.config.json from the root. */
+const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'respectify-astro-project-'));
+fs.writeFileSync(path.join(projectRoot, 'respectify.config.json'), JSON.stringify(baseConfig()), 'utf-8');
+const runtimeModulePath = path.join(projectRoot, 'src', 'respectify.runtime.ts');
+
+afterAll(() => {
+  fs.rmSync(projectRoot, { recursive: true, force: true });
+});
+
 /** Run the integration's setup hook and return the Vite plugins it registers. */
 async function runSetup(integration: AstroIntegration): Promise<VitePluginLike[]> {
   const plugins: VitePluginLike[] = [];
@@ -24,7 +38,7 @@ async function runSetup(integration: AstroIntegration): Promise<VitePluginLike[]
   if (!hook) throw new Error('The integration has no astro:config:setup hook');
   // Only the root of the Astro config is read by the hook
   const setupOptions: Partial<Omit<SetupOptions, 'config'>> & { config: Pick<SetupOptions['config'], 'root'> } = {
-    config: { root: new URL('file:///project/') },
+    config: { root: pathToFileURL(`${projectRoot}${path.sep}`) },
     command: 'build',
     isRestart: false,
     injectRoute: () => {},
@@ -80,7 +94,7 @@ describe('integration options reach the server bundle', () => {
 
     const source = await loadVirtualModule(plugins, 'virtual:@respectify/astro/runtime');
 
-    expect(source).toContain('/project/src/respectify.runtime.ts');
+    expect(source).toContain(JSON.stringify(runtimeModulePath));
   });
 
   it("points the runtime virtual module at the site's runtime file, resolved from the project root", async () => {
@@ -90,7 +104,7 @@ describe('integration options reach the server bundle', () => {
 
     const source = await loadVirtualModule(plugins, 'virtual:@respectify/astro/runtime');
 
-    expect(source).toContain('/project/src/respectify.runtime.ts');
+    expect(source).toContain(JSON.stringify(runtimeModulePath));
   });
 
   it('rejects a function in the integration options, since it cannot reach the server bundle', async () => {

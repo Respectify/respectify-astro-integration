@@ -1,7 +1,4 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import type { RespectifyConfig } from '../../src/lib/config';
+import type { RespectifyConfig } from '../../src/lib/config-schema';
 
 /** A config whose tolerances are deliberately outside the schema, to prove it is rejected. */
 export type ConfigWithRawTolerances = Omit<RespectifyConfig, 'tolerances'> & {
@@ -28,29 +25,6 @@ export function baseConfig(): RespectifyConfig {
       blocked: 'BLOCKED',
       offTopic: 'OFF_TOPIC',
       dogwhistle: 'DOGWHISTLE',
-    },
-  };
-}
-
-/** Temporary directory holding config files for one test file; removed by `cleanup`. */
-export interface ConfigFileDirectory {
-  write: (config: RespectifyConfig | ConfigWithRawTolerances) => string;
-  cleanup: () => void;
-}
-
-export function createConfigFileDirectory(): ConfigFileDirectory {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'respectify-astro-test-'));
-  let fileCount = 0;
-
-  return {
-    write: (config) => {
-      fileCount += 1;
-      const configPath = path.join(directory, `respectify.config.${fileCount}.json`);
-      fs.writeFileSync(configPath, JSON.stringify(config), 'utf-8');
-      return configPath;
-    },
-    cleanup: () => {
-      fs.rmSync(directory, { recursive: true, force: true });
     },
   };
 }
